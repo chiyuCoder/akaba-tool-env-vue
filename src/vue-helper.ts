@@ -8,11 +8,6 @@ import {
 import {
   type ComponentOptions
 } from "vue/types/options";
-import {
-  getCurrentApp
-} from "./app-helper";
-
-getVNodeInfoOf(getCurrentApp()!);
 
 export type {
   IVue
