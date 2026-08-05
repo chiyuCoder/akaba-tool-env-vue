@@ -13,7 +13,7 @@ export type {
   IVue
 };
 
-type IVueOne = IVue<unknown, unknown, unknown, unknown, unknown>;
+export type IVueOne = IVue<unknown, unknown, unknown, unknown, unknown>;
 export type IVueWithInstance = IVue<
   any, 
   any, 
@@ -22,8 +22,7 @@ export type IVueWithInstance = IVue<
   (event: string, ...args: any[]) => Vue
 >;
 
-export interface VueInstanceCtor {
-  (options: any): any,
+export interface VueInstanceCtorMore {
   extendOptions: {
     _scopeId?: string,
     name: string,
@@ -32,41 +31,103 @@ export interface VueInstanceCtor {
     _scopeId?: string,
   }
 }
+export interface VueInstanceCtor extends VueInstanceCtorMore {
+  (options: any): any,
+}
+
+interface VNodeComponentOptionInfoMore<T extends IVueOne> {
+  Ctor: NonNullable<T["$vnode"]["componentOptions"]>["Ctor"] & VueInstanceCtorMore,
+  _scopeId: string,
+}
+
+type VNodeComponentOptionInfo<T extends IVueOne> = Omit<NonNullable<T["$vnode"]["componentOptions"]>, "Ctor"> & VNodeComponentOptionInfoMore<T>; 
 export function getVNodeInfoOf<T extends IVueOne>(vm: T) {
   return vm.$vnode;
 }
-export function getVNodeComponentOptionInfo<T extends IVueOne>(vm: T) {
-  return vm.$vnode.componentOptions;
+export function getVNodeComponentOptionInfo<
+  T extends IVueOne
+>(vm: T): (VNodeComponentOptionInfo<T>) | undefined {
+  return vm.$vnode.componentOptions as any;
 }
 
 export function getVueCtorInfo<T extends IVueOne>(vm: T){
-  const componentOption = getVNodeComponentOptionInfo(vm);
+  const componentOption = getVNodeComponentOptionInfo<T>(vm);
   if (componentOption) {
     return componentOption.Ctor;
   }
   return undefined;
 }
 
-export function getScopedIdFrom<T extends IVueOne>(vm: T): string {
+interface GetScopedIdFromOptions {
+  isTryFromElement: boolean,
+}
+export function getScopedIdFrom<T extends IVueOne>(vm: T, options: Partial<GetScopedIdFromOptions> = {}): string {
   const componentOption = getVNodeComponentOptionInfo(vm);
-  if (componentOption && "_scopeId" in componentOption) {
-    return (componentOption["_scopeId"] ?? "") as string;
+  if (
+    componentOption &&  
+    (typeof componentOption._scopeId === "string")
+  ) {
+    return componentOption._scopeId;
+  }
+  const ctorInfo = getVueCtorInfo(vm);
+  if (ctorInfo) {
+    if (ctorInfo.options && typeof ctorInfo.options._scopeId === "string") {
+      return ctorInfo.options._scopeId;
+    }
+    if (ctorInfo.extendOptions && typeof ctorInfo.extendOptions._scopeId === "string") {
+      return ctorInfo.extendOptions._scopeId;
+    }
+  }
+  if (options.isTryFromElement && vm.$el) {
+    const attributes = vm.$el.attributes;
+    const attributeNum = attributes.length;
+    const regExp = /^data-v-([0-9a-zA-Z]+)$/;
+    const targetAttributeList: string[] = [];
+    for (let i = 0; i < attributeNum; i ++) {
+      const attributeOne = attributes[i];
+      if (attributeOne.value) {
+        continue;
+      }
+      if (regExp.test(attributeOne.name)) {
+        targetAttributeList.push(attributeOne.name);
+      }
+    }
+    return targetAttributeList.join(" ");
   }
   return  "";
 }
 
+export function getComponentNameFromOptionInfo<
+  ParamOption extends ComponentOptions<Vue>
+>(
+  componentOption: ParamOption 
+) {
+  if ("componentName" in componentOption) {
+    if (typeof componentOption["componentName"] === "string") {
+      return componentOption["componentName"];
+    }
+  }
+  return componentOption.name || "";
+}
+
+export function getComponentNameOf(
+  componentInstance: Pick<Vue | ComponentPublicInstance, "$options"> 
+) {
+  return getComponentNameFromOptionInfo(componentInstance.$options);
+}
+
 export function getTargetComponentListUnder<
-  ComponentInstance extends IVueWithInstance
->(parentVm: ComponentInstance, componentName: string): IVueWithInstance[] {
-  const targetList: IVueWithInstance[] = [];
+  ComponentInstance extends ComponentPublicInstance
+>(parentVm: Vue | ComponentPublicInstance, componentName: string): ComponentInstance[] {
+  const targetList: ComponentInstance[] = [];
   if (Array.isArray(parentVm.$children)) {
     parentVm.$children.forEach((oneVm) => {
       if (getComponentNameOf(oneVm) === componentName) {
-        targetList.push(oneVm);
+        targetList.push(oneVm as ComponentInstance);
         return;
       }
       if (oneVm.$children.length) {
-        const childList = getTargetComponentListUnder(oneVm, componentName);
+        const childList = getTargetComponentListUnder<ComponentInstance>(oneVm, componentName);
         childList.forEach((childVm) => {
           targetList.push(childVm);
         });
@@ -76,13 +137,11 @@ export function getTargetComponentListUnder<
   return targetList;
 }
 
-export function getParentComponentUntil<
-  ComponentInstance extends IVueWithInstance
->(
-  currentVm: ComponentInstance,
-  getTargetFunc: (vm: IVueWithInstance) => boolean,
+export function getParentComponentUntil(
+  currentVm: Vue  | ComponentPublicInstance,
+  getTargetFunc: (vm: Vue  | ComponentPublicInstance) => boolean,
   maxLoopTimes = 20
-): IVueWithInstance | null {
+): Vue  | ComponentPublicInstance | null {
   let targetVm  = currentVm.$parent;
   let loopTimes = 0;
   while(targetVm) {
@@ -98,55 +157,34 @@ export function getParentComponentUntil<
   return null;
 }
 
-export function getComponentNameFromOptionInfo<
-  ParamOption extends ComponentOptions<Vue>
->(
-  componentOption: ParamOption 
-) {
-  if ("componentName" in componentOption) {
-    return (componentOption["componentName"] ?? "") as string;
-  }
-  return componentOption.name || "";
-}
-export function getComponentNameOf<
-  ComponentInstance extends IVueWithInstance
->(
-  componentInstance: ComponentInstance 
-) {
-  return getComponentNameFromOptionInfo(componentInstance.$options);
-}
-
-export function getParentComponentUntilNameIs<
-  ComponentInstance extends IVueWithInstance
->(
-  currentVm: ComponentInstance,
+export function getParentComponentUntilNameIs(
+  currentVm: Vue  | ComponentPublicInstance,
   targetName: string,
   maxLoopTimes = 20
 ) {
   return getParentComponentUntil(currentVm, (vmElm) => {
-    getComponentNameFromOptionInfo(vmElm.$options);
-    return getComponentNameOf(vmElm) === targetName;
+    return vmElm.$options?.name === targetName;
   }, maxLoopTimes);
 }
 
-export function syncScopedWith<
-  ComponentInstance extends IVueWithInstance
->(
-  targetOne: ComponentInstance | Element | null | undefined,
-  srcVm: ComponentInstance
+export function syncScopedWith(
+  targetOne: Vue | ComponentPublicInstance | Element | null | undefined,
+  srcVm: Vue  | ComponentPublicInstance
 ) {
   const targetElm = getElmFrom(targetOne);
   if (targetElm) {
-    const srcScopeId = getScopedIdFrom(srcVm);
+    const srcScopeId = getScopedIdFrom(srcVm, {
+      isTryFromElement: true,
+    });
     if (srcScopeId) {
-      targetElm.setAttribute(srcScopeId, "");
+      srcScopeId.split(" ").forEach((one) => {
+        targetElm.setAttribute(one, "");
+      });
     }
   }
 }
 
-export function getElmFrom<
-  ComponentInstance extends IVueWithInstance
->(targetOne: ComponentInstance | Element | null | undefined): Element | null | undefined {
+export function getElmFrom(targetOne: Vue | ComponentPublicInstance | Element | null | undefined): Element | null | undefined {
   if (targetOne) {
     if (targetOne instanceof Element) {
       return targetOne;
