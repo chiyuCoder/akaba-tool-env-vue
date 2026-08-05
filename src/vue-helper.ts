@@ -41,15 +41,31 @@ interface VNodeComponentOptionInfoMore<T extends IVueOne> {
 }
 
 type VNodeComponentOptionInfo<T extends IVueOne> = Omit<NonNullable<T["$vnode"]["componentOptions"]>, "Ctor"> & VNodeComponentOptionInfoMore<T>; 
+/**
+ * @description 获取当前组件的VNode信息
+ * @param vm 
+ * @returns 
+ */
 export function getVNodeInfoOf<T extends IVueOne>(vm: T) {
   return vm.$vnode;
 }
+
+/**
+ * @description 获取当前组件VNode的componentOptions
+ * @param vm 
+ * @returns 
+ */
 export function getVNodeComponentOptionInfo<
   T extends IVueOne
 >(vm: T): (VNodeComponentOptionInfo<T>) | undefined {
   return vm.$vnode.componentOptions as any;
 }
 
+/**
+ * @description 获取当前组件的Ctor信息
+ * @param vm 
+ * @returns 
+ */
 export function getVueCtorInfo<T extends IVueOne>(vm: T){
   const componentOption = getVNodeComponentOptionInfo<T>(vm);
   if (componentOption) {
@@ -61,6 +77,12 @@ export function getVueCtorInfo<T extends IVueOne>(vm: T){
 interface GetScopedIdFromOptions {
   isTryFromElement: boolean,
 }
+/**
+ * @description 获取当前组件的scopeId
+ * @param vm 
+ * @param options 
+ * @returns 
+ */
 export function getScopedIdFrom<T extends IVueOne>(vm: T, options: Partial<GetScopedIdFromOptions> = {}): string {
   const componentOption = getVNodeComponentOptionInfo(vm);
   if (
@@ -109,13 +131,23 @@ export function getComponentNameFromOptionInfo<
   }
   return componentOption.name || "";
 }
-
+/**
+ * @description 获取组件的组件名
+ * @param componentInstance 
+ * @returns 
+ */
 export function getComponentNameOf(
   componentInstance: Pick<Vue | ComponentPublicInstance, "$options"> 
 ) {
   return getComponentNameFromOptionInfo(componentInstance.$options);
 }
 
+/**
+ * @description 获取当前组件下所有Vue组件名为给定componentName的组件列表
+ * @param parentVm 
+ * @param componentName 
+ * @returns 
+ */
 export function getTargetComponentListUnder<
   ComponentInstance extends ComponentPublicInstance
 >(parentVm: Vue | ComponentPublicInstance, componentName: string): ComponentInstance[] {
@@ -137,6 +169,13 @@ export function getTargetComponentListUnder<
   return targetList;
 }
 
+/**
+ * @description 从当前组件的父组件开始向父级查找，直到 getTargetFunc 返回true 或者层级超过了 maxLoopTimes
+ * @param currentVm 
+ * @param getTargetFunc 
+ * @param maxLoopTimes 
+ * @returns 
+ */
 export function getParentComponentUntil(
   currentVm: Vue  | ComponentPublicInstance,
   getTargetFunc: (vm: Vue  | ComponentPublicInstance) => boolean,
@@ -157,6 +196,13 @@ export function getParentComponentUntil(
   return null;
 }
 
+/**
+ * @description 从当前组件的父级开始向父级查找, 直到找到组件名为给定的 targetName 或者 层级超过了 maxLoopTimes
+ * @param currentVm 
+ * @param targetName 
+ * @param maxLoopTimes 
+ * @returns 
+ */
 export function getParentComponentUntilNameIs(
   currentVm: Vue  | ComponentPublicInstance,
   targetName: string,
@@ -167,6 +213,11 @@ export function getParentComponentUntilNameIs(
   }, maxLoopTimes);
 }
 
+/**
+ * @description 为给定的 targetOne 绑定的DOM元素 赋 srcVm 的scopeId
+ * @param targetOne 
+ * @param srcVm 
+ */
 export function syncScopedWith(
   targetOne: Vue | ComponentPublicInstance | Element | null | undefined,
   srcVm: Vue  | ComponentPublicInstance
@@ -184,6 +235,11 @@ export function syncScopedWith(
   }
 }
 
+/**
+ * @description 获取 targetOne 绑定的DOM 元素;如果 targetOne 是 Element | null | undefined, 则直接返回
+ * @param targetOne 
+ * @returns 
+ */
 export function getElmFrom(targetOne: Vue | ComponentPublicInstance | Element | null | undefined): Element | null | undefined {
   if (targetOne) {
     if (targetOne instanceof Element) {
@@ -194,6 +250,12 @@ export function getElmFrom(targetOne: Vue | ComponentPublicInstance | Element | 
   return targetOne;
 }
 
+/**
+ * @description 获取给定Vue组件 targetVm 中 $refs对象下 给定refName 对应的值 
+ * @param targetVm 
+ * @param refName 
+ * @returns 
+ */
 export function getRefOf<T>(targetVm: Vue | ComponentPublicInstance, refName: string): T | undefined {
   return targetVm.$refs[refName] as any;
 } 
