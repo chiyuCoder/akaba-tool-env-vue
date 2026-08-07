@@ -34,6 +34,10 @@ export function getCurrentAppSure(): CurrentApp {
   return currentApp!;
 }
 
+/**
+ * @description 传递调用$forceUpdate
+ * @param vm 
+ */
 export function enforceUpdateVm<T extends { $forceUpdate: () => void }>(vm:T  & { children?: T[]  } ) {
   vm.$forceUpdate();
   if (vm.children?.length) {
@@ -43,6 +47,9 @@ export function enforceUpdateVm<T extends { $forceUpdate: () => void }>(vm:T  & 
   }
 }
 
+/**
+ * @description 这个方法仅更新 appUpdateKey
+ */
 export function enforceUpdateApp() {
   appUpdateKey.value ++;
 }
